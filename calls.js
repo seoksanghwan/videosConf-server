@@ -57,7 +57,7 @@ exports.iceServers = async (env = process.env, request = fetch) => {
   if (!CF_TURN_KEY_ID || !CF_TURN_API_TOKEN) return stun;
   try {
     const res = await request(
-      'https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(CF_TURN_KEY_ID) + '/credentials/generate',
+      'https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(CF_TURN_KEY_ID) + '/credentials/generate-ice-servers',
       {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + CF_TURN_API_TOKEN, 'Content-Type': 'application/json' },

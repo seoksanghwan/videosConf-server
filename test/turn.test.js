@@ -6,7 +6,7 @@ const env = { CF_TURN_KEY_ID: 'example', CF_TURN_API_TOKEN: 'private-token' };
 test('Cloudflare returns temporary credentials without disclosing the API token', async () => {
   const urls = ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'];
   const result = await iceServers(env, async (url, options) => {
-    assert.equal(url, 'https://rtc.live.cloudflare.com/v1/turn/keys/example/credentials/generate');
+    assert.equal(url, 'https://rtc.live.cloudflare.com/v1/turn/keys/example/credentials/generate-ice-servers');
     assert.equal(options.headers.Authorization, 'Bearer private-token');
     assert.equal(JSON.parse(options.body).ttl, 3600);
     return Response.json({ iceServers: { username: 'temp', credential: 'short',
