@@ -35,6 +35,19 @@ function postgres(uri) {
         REVOKE ALL ON videosconf.rooms FROM PUBLIC;
       `);
       await this.health();
+      // Exercise RLS and CRUD permissions without publishing or persisting a test room.
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const id = randomBytes(12).toString('hex');
+        const added = await client.query(insert, [id, id, 'probe', id, 'probe', 'probe', 'scrypt']);
+        const removed = await client.query('DELETE FROM videosconf.rooms WHERE id=$1 AND owner_id=$2', [id, id]);
+        if (!added.rowCount || !removed.rowCount) throw new Error('Channel permissions check failed');
+      } finally {
+        try { await client.query('ROLLBACK'); }
+        finally { client.release(); }
+      }
+      console.info('PostgreSQL channel read/write check passed');
     },
     health: () => pool.query('SELECT id FROM videosconf.rooms LIMIT 1'),
     async list() {
