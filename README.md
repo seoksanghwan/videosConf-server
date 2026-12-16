@@ -2,7 +2,12 @@
 
 [서비스 열기](https://videosconf-client.vercel.app) · [웹 클라이언트](https://github.com/seoksanghwan/videosConf-client/tree/restore/videosconf-2026) · [로컬 통화 테스트](https://github.com/seoksanghwan/videosConf-client/blob/restore/videosconf-2026/LOCAL.md)
 
-2018년 화상 통화 포트폴리오를 2026년에 복구한 Node.js 서버입니다. Express 5와 Socket.IO 4로 로그인, 채널 관리, WebRTC 시그널링을 처리합니다. 채널은 Supabase PostgreSQL 또는 MongoDB에 저장합니다.
+2018년 화상 통화 포트폴리오를 2026년에 복구한 Node.js 서버입니다. Express 5와 Socket.IO 4로 로그인, 채널 관리, WebRTC 시그널링을 처리합니다. 운영 서버는 Railway에서 실행하며 채널 정보는 Supabase 서울 리전의 PostgreSQL에 저장합니다. 로컬 개발에서는 MongoDB도 지원합니다.
+
+## 운영 환경
+
+- Supabase Table Editor에서 스키마를 `videosconf`로 선택하고 `rooms` 테이블을 열면 채널을 확인할 수 있습니다. 기존 Atlas 채널은 이전하지 않았습니다.
+- Cloudflare Realtime TURN이 직접 연결이 어려운 기기 사이의 통신을 중계합니다. Railway에서 임시 인증 정보 발급, 중계 연결 두 개 할당, 양방향 테스트 메시지 전송을 확인했습니다.
 
 ## 요청 흐름
 
@@ -38,12 +43,14 @@ LOCAL_GUEST=true npm start
 | `NODE_ENV` | 운영에서는 `production` |
 | `CLIENT_ORIGIN` | 끝 슬래시가 없는 Vercel HTTPS 출처 |
 | `FIREBASE_PROJECT_ID` | 클라이언트와 동일한 Firebase 프로젝트 ID |
-| `MONGODB_URI` | Atlas 연결 문자열. DB 이름 `videosconf`와 사용자 역할 `readWrite@videosconf`의 대소문자를 일치시킵니다. |
+| `SUPABASE_DB_URL` | 운영 DB의 Session pooler 연결 URI. Docker 빌드에서 Supabase 공개 CA 인증서를 받아 TLS 연결을 검증합니다. |
+| `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | Cloudflare Realtime → TURN Server에서 함께 발급한 키 ID와 토큰을 사용합니다. Serverless SFU 키는 호환되지 않습니다. |
+| `MONGODB_URI` | MongoDB를 사용할 때만 필요한 Atlas 연결 문자열. DB 이름 `videosconf`와 사용자 역할 `readWrite@videosconf`의 대소문자를 일치시킵니다. |
 | `JWT_SECRET` | 무작위 32바이트 이상으로 생성한 서버 전용 비밀 값 |
-| `TURN_URL`, `TURN_SECRET` | 선택 사항. coturn REST 인증에 사용하며 미설정 시 STUN만 사용합니다. |
+| `TURN_URL`, `TURN_SECRET` | 자체 coturn 사용 시에만 지정합니다. 두 값을 지정하면 Cloudflare보다 우선합니다. |
 
 - Dockerfile과 railway.json을 사용합니다. 참여자 상태와 입장권 서명 키가 메모리에 있어 한 인스턴스로 실행합니다.
-- Atlas IP Access List에 서버 송신 IP를 허용합니다. 고정 IP가 없으면 재배포 후 주소가 바뀔 수 있습니다. 임시 허용 기간도 확인하세요.
+- Atlas를 사용하는 경우에만 Atlas IP Access List에 서버 송신 IP를 허용합니다. 고정 IP가 없으면 재배포 후 주소가 바뀔 수 있습니다. 임시 허용 기간도 확인하세요.
 - 배포 후 상태 확인, 채널 생성과 조회, 두 기기 통화를 검증합니다. 읽기 권한 검사만으로 쓰기 권한까지 확인할 수는 없습니다.
 - 저장소 과거 기록에 포함된 인증 정보와 TLS 개인 키는 재사용하지 마세요.
 
@@ -60,5 +67,5 @@ Railway 서버에서만 `SUPABASE_DB_URL`을 설정합니다. 이 값이 있으�
 
 ## 선택 설정
 
-- Cloudflare Realtime TURN을 사용하려면 서버에 `CF_TURN_KEY_ID`와 `CF_TURN_API_TOKEN`을 설정합니다. 기존 coturn 설정이 우선합니다. 채널 비밀번호 검증 후에만 임시 자격 증명을 발급하며 발급이 실패하면 STUN으로 연결합니다.
+- Cloudflare Realtime TURN을 사용하려면 서버에 `CF_TURN_KEY_ID`와 `CF_TURN_API_TOKEN`을 설정합니다. 기존 coturn 설정이 우선합니다. 채널 비밀번호 검증 후에만 임시 자격 증명을 발급하며 발급이 실패하면 STUN을 이용한 직접 연결만 시도합니다.
 - Atlas를 사용할 때만 Railway의 송신 IPv4를 두 곳에서 대조해 로그에 기록합니다. 기본값은 수동 등록입니다. 자동 등록은 `ATLAS_AUTO_ALLOW=true`와 프로젝트의 `ATLAS_PROJECT_ID`, `ATLAS_CLIENT_ID`, `ATLAS_CLIENT_SECRET`을 모두 지정하고 Atlas API에 해당 프로젝트의 IP 목록 관리 권한을 부여한 경우에만 사용합니다. 추가한 주소는 자동 삭제되지 않으므로 이전 주소와 임시 항목의 만료일을 직접 확인하세요.
