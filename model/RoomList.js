@@ -1,29 +1,10 @@
-var mongoose = require('mongoose');
-var Schema = mongoose.Schema;
-
-const roomSchema = new Schema({
-  title:  {
-    type : String,
-    required: true
-  },
-  userName:  {
-    type : String,
-    required: true
-  },
-  userMail:  {
-    type : String,
-    required: true
-  },
-  roomPassword:  {
-    type : String,
-    required: true
-  },
-  userSalt: {
-    type : String,
-    required: true
-  }
-})
-
-var Room = mongoose.model('rooms', roomSchema);
-
-module.exports = Room;
+const mongoose = require('mongoose');
+const roomSchema = new mongoose.Schema({
+  title: { type: String, required: true, maxlength: 10 },
+  userName: { type: String, required: true },
+  ownerId: String,
+  roomPassword: { type: String, required: true },
+  userSalt: { type: String, required: true },
+  algorithm: String
+});
+module.exports = mongoose.model('rooms', roomSchema);

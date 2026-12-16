@@ -3,32 +3,23 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "axios": "^0.21.1",
-    "bcrypt": "5.0.0",
-    "body-parser": "^1.19.0",
     "cors": "^2.8.5",
-    "cors-anywhere": "^0.4.3",
-    "express": "^4.17.1",
-    "freeice": "^2.2.2",
-    "fs": "^0.0.1-security",
-    "http": "^0.0.0",
-    "https": "^1.0.0",
-    "jsonwebtoken": "^8.5.1",
-    "mongoose": "^5.11.12",
-    "morgan": "^1.10.0",
-    "pbkdf2-password": "^1.2.1",
-    "socket.io": "^3.1.0"
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "jose": "^6.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.0.0",
+    "socket.io": "^4.8.1"
   },
   "scripts": {
-    "dev": "SET NODE_ENV=development DB_PASSWORD=admin5678 && nodemon ./bin/www",
     "start": "node app.js",
-    "nodeStart": "node app.js"
-  },
-  "devDependencies": {
-    "nodemon": "^2.0.7"
+    "dev": "node --watch app.js",
+    "test": "node --test"
   },
   "engines": {
-    "node": "10.15.3",
-    "npm": "6.4.1"
+    "node": "24.x"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }

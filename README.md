@@ -1,97 +1,48 @@
-# [Videos.](http://videos-conf.com/)
+# VideosConf · API 및 실시간 통신 서버
 
-![videosConf-sever](./ReadmeImg/conf.gif)
+[서비스 열기](https://videosconf-client.vercel.app) · [웹 클라이언트](https://github.com/seoksanghwan/videosConf-client/tree/restore/videosconf-2026) · [로컬 통화 테스트](https://github.com/seoksanghwan/videosConf-client/blob/restore/videosconf-2026/LOCAL.md)
 
-[YouTube 데모](https://youtu.be/7AIV9IS0oKw)
+2018년 화상 통화 포트폴리오를 2026년에 복구한 Node.js 서버입니다. Express 5와 Socket.IO 4로 로그인, 채널 관리, WebRTC 시그널링을 처리합니다. 채널은 Mongoose를 통해 MongoDB에 저장합니다.
 
-## Introduction
-Videos는 연결된 웹켐으로 채널을 생성하여 간편하게 여러명과 동시에 화상채팅을 할 수 있는 서비스입니다. 
+## 요청 흐름
 
-## Period
-2018년 10월 11일 ~ 10월 26일
+| 경로 또는 이벤트 | 역할 |
+| --- | --- |
+| `POST /api/auth/login` | Firebase ID 토큰의 서명, 프로젝트와 Google 로그인 정보를 검증하고 1시간 유효한 세션 발급 |
+| `initialList`, `addItem`, `removeItem` | 인증된 사용자에게 채널 목록 전달, 새 채널 생성, 소유자 삭제 처리 |
+| `POST /passcheck` | 비밀번호 검증 후 사용자와 채널에 연결된 입장권 및 ICE 서버 정보 반환 |
+| `joinCall`, `signal` | 입장권 확인 후 같은 채널 참여자 간 WebRTC 연결 정보 전달 |
+| `GET /healthz` | MongoDB 응답과 채널 컬렉션 읽기 권한 확인 |
 
-## Prerequisites
-- Chrome Browser를 권장 합니다.
-- IE에 대한 대책은 페이지를 크롬설치를 권장하게끔 페이지를 따로 만들었습니다.
+새 채널 비밀번호는 개별 salt와 scrypt로 해시합니다. 기존 PBKDF2 채널도 검증할 수 있습니다.
 
-![videosConf-sever](./ReadmeImg/ie.png)
+## 로컬 실행
 
-## Installation
+Node.js 24, npm과 로컬 MongoDB가 필요합니다. MongoDB가 없다면 Docker로 실행합니다.
+
+```bash
+docker run -d --name videos-mongo -p 127.0.0.1:27017:27017 mongo:7.0
+npm ci
+npm test
+LOCAL_GUEST=true npm start
 ```
-git clone https://github.com/seoksanghwan/videosConf-server.git
-npm
-npm install
-npm nodestart
 
-yarn
-yarn install
-yarn nodestart
-```
+테스트는 임시 로컬 DB를 만들어 사용한 후 삭제합니다. 게스트 모드는 개발 환경에서만 허용하며 서버는 루프백 주소에 바인딩됩니다. 기본 포트는 3100입니다. 로컬 TURN까지 실행하려면 마지막 명령 대신 `LOCAL_GUEST=true bash local-call.sh`를 사용합니다.
 
-## Feature
-- 로그인은 Firebase Auth를 이용하였습니다(google id로 로그인)
-- 메인페이지에서 채널을 생성 할 수 있습니다
-- 채널 생성시 제목은 공백만으로는 제목을 작성 할 수 없습니다.
-- 채널 생성시 패스워드 6글자 이상 16글자 이하로 숫자, 문자, 특수문자 조합으로 이루어져야합니다.
-- 로그인이 되어있지 않으면 방 생성 및 채널리스트에 접근 할 수 없게 메시지가 뜨며, 주소창으로 접근 할 시, 메인으로 이동하게 하였습니다.
-- 채널을 생성 후 채널 리스테에 들어가면 삭제 버튼은 주최자만 확인 가능 합니다.
-- 화상회의 도중 주최자가 방을 나가 삭제 할 경우 화상회의 채널에 있던 사람들은 자동적으로 방에서 나가지면 warning페이지를 거쳐 리스트로 갑니다.
-- about페이지에서 채널을 검색을하여, 있는 채널이면 비밀번호를 입력하고 들어 갈 수 있습니다. 없는 채널이면 경고문이 표시됩니다.
-- 채널에 없는 제목을 주소창에 입력하게 되면 잘못된 접근이라는 warning페이지를 이동하게끔 설정 하였습니다.
-- 채널에 있는 페이지일 경우 패스워드를 입력을 하지 않고, 주소창으로 접근을하게되면, warning페이지를 이동하게끔 설정 하였습니다.
-- 참여한 채널에서 mute를 클릭하게되면 상대방에게 소리가 전달이 안됩니다. 
-- 참여한 채널에서 unmute를 클릭하게되면 상대방에게 소리가 전달이 됩니다. 
-- 채널은 실시간으로 생성, 삭제가 방영됩니다.
-![videosConf-sever](./ReadmeImg/realtime.gif)
+## Railway 배포
 
-## Tech Stack
-- 자바스크립트(ES2015+)를 기본으로 제작하였습니다.
-- Redux를 사용하여 state관리를 제 나름대로 체계적으로 해봤습니다.
-- React, Webpack, CSS을 사용한 컴포넌트 베이스 UI 아키텍처를 구현하였습니다.
-- Socket.io를 활용하여 실시간 업데이트 및 삭제를 구현하였습니다.
-- JWT를 사용하여 로그인정보를 해쉬처리하였습니다.
-- 채널 비밀번호 생성시 비밀번호는 보안을 위하여 pbkdf2이용하여 해쉬처리를 하였습니다.
-- 서버는 node.js, express, mongoose를 사용하여 구현 하였습니다.
-- liowebRtc라는 webrtc기반에 라이브러리를 사용하여, 화상회의 기능을 구현 하였습니다.
+[환경 변수 예시](./.env.example)를 참고해 Railway 서비스의 Variables에 설정합니다. 로컬에서 환경 파일을 사용하려면 `node --env-file=.env app.js`로 실행합니다.
 
-### Client-Side Specification
+| 변수 | 설정 |
+| --- | --- |
+| `NODE_ENV` | 운영에서는 `production` |
+| `CLIENT_ORIGIN` | 끝 슬래시가 없는 Vercel HTTPS 출처 |
+| `FIREBASE_PROJECT_ID` | 클라이언트와 동일한 Firebase 프로젝트 ID |
+| `MONGODB_URI` | Atlas 연결 문자열. DB 이름 `videosconf`와 사용자 역할 `readWrite@videosconf`의 대소문자를 일치시킵니다. |
+| `JWT_SECRET` | 무작위 32바이트 이상으로 생성한 서버 전용 비밀 값 |
+| `TURN_URL`, `TURN_SECRET` | 선택 사항. coturn REST 인증에 사용하며 미설정 시 STUN만 사용합니다. |
 
-- ES2015
-- React
-- Redux
-- React Router
-- Firebase Authentication
-- Sokcet.io-client
-- lioWebRtc
-
-### Server-Side Specification
-
-- Node.js
-- Express
-- JSON Web Token Authentication
-- MongoDB, mlab
-- socket.io
-- Heroku를 통한 배포
-
-## Test
-
-- Jest와 Enzyme를 이용하여 Reducer 및 Component 단위 테스트 구현
-
-## Deployment
-- client는 netlify를 이용하여 github repository를 배포하였습니다.
-- server는 heroku를 이용하여 배포 하였습니다.
-
-## Version Control
-- Client, Server의 GIT Repoitory를 구분하여 독립적인 관리를 하였습니다.
-
-## Planning
-- Trello를 이용하여 일정을 관리하여 진행하였습니다. 
-
-## Things to do
-2주 동안의 완성을 목표로 좀 더 완성도 높은 결과물을 배출하고 싶어 어정쩡하게 초기 기획을 다 구현하기 보다는 조금 더 완벽하게
-뽑아내고 싶은 욕심에 초기 기획에있는 기능 몇 가지 제거하여 완성도를 높였습니다. webrtc및 socket.io에 좀 더 공부하고 싶은 욕심이 생겼습니다.
-공부를 더 하여 추가 하고 싶은 기능들에 리스트입니다.
-
-- 인원 수 옵션 추가
-- 메일 초대 기능 추가
-- 공개 방 비공개방 분류
+- Dockerfile과 railway.json을 사용합니다. 참여자 상태와 입장권 서명 키가 메모리에 있어 한 인스턴스로 실행합니다.
+- Atlas IP Access List에 서버 송신 IP를 허용합니다. 고정 IP가 없으면 재배포 후 주소가 바뀔 수 있습니다. 임시 허용 기간도 확인하세요.
+- 배포 후 상태 확인, 채널 생성과 조회, 두 기기 통화를 검증합니다. 읽기 권한 검사만으로 쓰기 권한까지 확인할 수는 없습니다.
+- 저장소 과거 기록에 포함된 인증 정보와 TLS 개인 키는 재사용하지 마세요.
