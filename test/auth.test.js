@@ -6,6 +6,7 @@ const { io: client } = require('socket.io-client');
 const mongoose = require('mongoose');
 
 process.env.NODE_ENV = 'test';
+delete process.env.SUPABASE_DB_URL;
 process.env.LOCAL_GUEST = 'true';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/test_' + randomUUID();
 const { start, io } = require('../app');

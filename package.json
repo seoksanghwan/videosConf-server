@@ -9,12 +9,14 @@
     "jose": "^6.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.0.0",
+    "pg": "^8.23.1",
     "socket.io": "^4.8.1"
   },
   "scripts": {
     "start": "node app.js",
     "dev": "node --watch app.js",
-    "test": "node --test"
+    "test": "node --test",
+    "migrate": "node model/migrate.js"
   },
   "engines": {
     "node": "24.x"

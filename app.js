@@ -8,7 +8,7 @@ const { rateLimit } = require('express-rate-limit');
 const config = require('./config');
 const calls = require('./calls');
 const auth = require('./middlewares/auth');
-const Room = require('./model/RoomList');
+const rooms = require('./model/storage');
 const scrypt = promisify(crypto.scrypt);
 const pbkdf2 = promisify(crypto.pbkdf2);
 
@@ -23,10 +23,7 @@ app.use('/api', require('./routes/api'));
 app.get('/healthz', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
-    if (mongoose.connection.readyState !== 1) return res.sendStatus(503);
-    await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 2000 });
-    // Atlas permits ping even when this user cannot read the channel database.
-    await Room.collection.findOne({}, { projection: { _id: 1 }, timeoutMS: 2000 });
+    await rooms.health();
     res.json({ status: 'ok' });
   } catch {
     res.sendStatus(503);
@@ -40,7 +37,7 @@ app.post('/passcheck', auth.http, rateLimit({ windowMs: 60000, limit: 30 }), asy
   if (typeof password !== 'string' || password.length > 64 || !mongoose.isObjectIdOrHexString(roomid)) {
     return res.status(400).json({ message: false });
   }
-  const room = await Room.findById(roomid);
+  const room = await rooms.find(roomid);
   if (!room) return res.json({ message: false });
   const salt = Buffer.from(room.userSalt, 'base64');
   // Existing channels used pbkdf2-password's SHA-1 defaults.
@@ -52,14 +49,14 @@ app.post('/passcheck', auth.http, rateLimit({ windowMs: 60000, limit: 30 }), asy
     return res.json({ message: false });
   }
   res.set('Cache-Control', 'no-store').json({
-    message: true, ticket: calls.ticket(room, req.user.uid), iceServers: calls.iceServers()
+    message: true, ticket: calls.ticket(room, req.user.uid), iceServers: await calls.iceServers()
   });
 });
 
 io.use(auth.socket);
 io.on('connection', socket => {
   calls.connect(socket);
-  Room.find({}, 'title userName ownerId').lean()
+  rooms.list()
     .then(rooms => socket.emit('initialList', rooms))
     .catch(error => {
       console.error('Channel list failed', error.name, error.code);
@@ -80,11 +77,11 @@ io.on('connection', socket => {
       const salt = crypto.randomBytes(32);
       const hash = await scrypt(roomPassword, salt, 64);
       const fields = { title, userName: socket.user.name, ownerId: socket.user.uid };
-      const result = await Room.updateOne({ title }, { $setOnInsert: {
+      const id = await rooms.add({
         ...fields, algorithm: 'scrypt', roomPassword: hash.toString('base64'), userSalt: salt.toString('base64')
-      } }, { upsert: true });
-      if (!result.upsertedId) return done(false);
-      io.emit('itemAdded', { ...fields, _id: result.upsertedId });
+      });
+      if (!id) return done(false);
+      io.emit('itemAdded', { ...fields, _id: id });
       done(true);
     } catch (error) {
       console.error('Channel operation failed', error.name, error.code);
@@ -98,7 +95,7 @@ io.on('connection', socket => {
     const done = typeof ack === 'function' ? ack : () => {};
     if (!mongoose.isObjectIdOrHexString(id)) return done(false);
     try {
-      const room = await Room.findOneAndDelete({ _id: id, ownerId: socket.user.uid });
+      const room = await rooms.remove(id, socket.user.uid);
       if (room) io.emit('itemRemove', id);
       done(Boolean(room));
     } catch (error) {
@@ -109,12 +106,12 @@ io.on('connection', socket => {
 });
 
 async function start(port = process.env.PORT || 3100) {
-  await mongoose.connect(config.mongo);
+  await rooms.connect();
   return server.listen(port, config.guest ? '127.0.0.1' : '0.0.0.0');
 }
 
 if (require.main === module) {
-  start().then(() => console.log('MongoDB connected, API listening')).catch(error => {
+  start().then(() => console.log(config.postgres ? 'PostgreSQL connected, API listening' : 'MongoDB connected, API listening')).catch(error => {
     // Keep connection strings, credentials and server names out of deployment logs.
     const servers = Array.from(error.reason?.servers?.values() || []);
     const reasons = servers.map(({ error: failure }) => ({
