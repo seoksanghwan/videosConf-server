@@ -11,7 +11,11 @@ function postgres(uri) {
     host: url.hostname, port: Number(url.port || 5432),
     user: decodeURIComponent(url.username), password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.slice(1)),
-    ssl: local ? false : { rejectUnauthorized: true },
+    ssl: local ? false : {
+      rejectUnauthorized: true,
+      ...(url.hostname.endsWith(".pooler.supabase.com") && require("node:fs").existsSync("/app/supabase-ca.crt")
+        ? { ca: require("node:fs").readFileSync("/app/supabase-ca.crt", "utf8") } : {})
+    },
     max: 3, connectionTimeoutMillis: 8000, query_timeout: 15000
   });
   pool.on('error', error => console.error('Database connection failed', error.code));
